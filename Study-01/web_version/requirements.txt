@@ -1,0 +1,6 @@
+# Python 3.11 is required: torch has no wheels for 3.14 yet.
+# The HTTP server itself uses only the standard library, and the dataset is
+# parsed directly from its IDX files, so torchvision is not needed.
+torch>=2.2
+numpy>=1.26
+pillow>=10.0

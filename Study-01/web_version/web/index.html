@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Handwritten Digit Recognizer</title>
+<!-- Inline favicon: a drawn stroke on paper. Also stops the browser from
+     requesting /favicon.ico, which the server has no reason to serve. -->
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' fill='%23f2ece0'/%3E%3Ctext x='16' y='24' font-family='Georgia,serif' font-size='24' text-anchor='middle' fill='%23b23b17'%3E3%3C/text%3E%3C/svg%3E">
+<style>
+/* ---------------------------------------------------------------------------
+   Design note: the page is staged as a laboratory specimen sheet. Warm paper
+   on the left, where a human leaves ink; cold monospace instrumentation on the
+   right, where the machine reports what it measured. The contrast between the
+   two halves is the whole idea, so nothing is allowed to blur it: the paper
+   side has no numbers on it, and the readout side has no handwriting.
+--------------------------------------------------------------------------- */
+
+:root {
+  --paper:      #f2ece0;
+  --paper-deep: #e7dfcd;
+  --ink:        #17191c;
+  --ink-soft:   #5d6068;
+  --rule:       #cdc4ae;
+  --accent:     #b23b17;  /* red oxide, used only for the machine's answer */
+  --accent-dim: #d9b8a8;
+
+  --display: "Hoefler Text", "Iowan Old Style", "Baskerville", Georgia, serif;
+  --mono: "Menlo", "SF Mono", "Monaco", "Courier New", monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+}
+
+body {
+  background: var(--paper);
+  /* Two layers of atmosphere: a vignette that lifts the centre of the sheet,
+     and a fine fibre grain so the paper does not read as flat #f2ece0. */
+  background-image:
+    radial-gradient(120% 80% at 50% 0%, rgba(255,255,255,.75), transparent 60%),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='180' height='180' filter='url(%23n)' opacity='.055'/%3E%3C/svg%3E");
+  color: var(--ink);
+  font-family: var(--display);
+  -webkit-font-smoothing: antialiased;
+  display: flex;
+  justify-content: center;
+  padding: clamp(1.5rem, 4vw, 3.5rem) 1.25rem 4rem;
+}
+
+.sheet {
+  width: 100%;
+  max-width: 62rem;
+}
+
+/* --- masthead ------------------------------------------------------------ */
+
+header {
+  border-bottom: 1px solid var(--ink);
+  padding-bottom: .7rem;
+  margin-bottom: 2.5rem;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 1.5rem;
+  flex-wrap: wrap;
+  animation: rise .7s both;
+}
+
+h1 {
+  font-size: clamp(1.6rem, 4.2vw, 2.5rem);
+  font-weight: 400;
+  letter-spacing: -.015em;
+  margin: 0;
+  font-style: italic;
+}
+
+h1 em {
+  font-style: normal;
+  /* The one word the machine owns, marked in the machine's colour. */
+  color: var(--accent);
+}
+
+.masthead-meta {
+  font-family: var(--mono);
+  font-size: .68rem;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  text-align: right;
+  line-height: 1.7;
+}
+
+/* --- two-column body ----------------------------------------------------- */
+
+.columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: clamp(2rem, 5vw, 4rem);
+  align-items: start;
+}
+
+@media (max-width: 43rem) {
+  .columns { grid-template-columns: minmax(0, 1fr); }
+}
+
+.column-label {
+  font-family: var(--mono);
+  font-size: .64rem;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  margin: 0 0 .9rem;
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+}
+
+.column-label::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--rule);
+}
+
+/* --- the drawing plate --------------------------------------------------- */
+
+.plate {
+  position: relative;
+  animation: rise .7s .08s both;
+}
+
+.field {
+  position: relative;
+  aspect-ratio: 1;
+  background: var(--paper-deep);
+  /* Graph ruling lives in CSS, behind a fully transparent canvas, so it can
+     never be mistaken for ink when the drawing is sent to the server. */
+  background-image:
+    linear-gradient(to right, rgba(23,25,28,.055) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(23,25,28,.055) 1px, transparent 1px);
+  background-size: 12.5% 12.5%;
+  box-shadow:
+    inset 0 0 0 1px var(--rule),
+    0 1px 0 rgba(255,255,255,.8),
+    0 18px 34px -24px rgba(23,25,28,.7);
+  touch-action: none;
+  cursor: crosshair;
+}
+
+/* Registration ticks at the corners, the way a plate is aligned under a lens. */
+.field::before,
+.field::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--ink);
+  opacity: .55;
+  pointer-events: none;
+}
+.field::before { top: -1px;    left: -1px;  border-right: 0; border-bottom: 0; }
+.field::after  { bottom: -1px; right: -1px; border-left: 0;  border-top: 0; }
+
+canvas#pad {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.hint {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  font-style: italic;
+  font-size: 1.05rem;
+  color: var(--ink-soft);
+  opacity: .75;
+  pointer-events: none;
+  transition: opacity .35s ease;
+}
+
+.hint.hidden { opacity: 0; }
+
+.plate-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-top: .85rem;
+}
+
+button {
+  font-family: var(--mono);
+  font-size: .66rem;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--ink);
+  background: transparent;
+  border: 1px solid var(--ink);
+  padding: .55rem 1.1rem;
+  cursor: pointer;
+  transition: background .18s ease, color .18s ease, transform .18s ease;
+}
+
+button:hover { background: var(--ink); color: var(--paper); }
+button:active { transform: translateY(1px); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+.status {
+  font-family: var(--mono);
+  font-size: .64rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+
+/* --- the readout --------------------------------------------------------- */
+
+.readout { animation: rise .7s .16s both; }
+
+.verdict {
+  display: flex;
+  align-items: flex-end;
+  gap: 1.4rem;
+  border-bottom: 1px solid var(--rule);
+  padding-bottom: 1.1rem;
+  margin-bottom: 1.4rem;
+}
+
+.glyph {
+  font-size: clamp(5rem, 15vw, 8.5rem);
+  line-height: .8;
+  font-weight: 400;
+  color: var(--accent);
+  font-variant-numeric: lining-nums;
+  min-width: 2.4ch;
+  transition: opacity .2s ease;
+}
+
+.glyph.idle { color: var(--rule); }
+.glyph.settling { opacity: .25; }
+
+.verdict-meta {
+  font-family: var(--mono);
+  font-size: .68rem;
+  line-height: 1.9;
+  letter-spacing: .06em;
+  color: var(--ink-soft);
+  padding-bottom: .4rem;
+}
+
+.verdict-meta strong {
+  display: block;
+  font-weight: 400;
+  font-size: 1.15rem;
+  color: var(--ink);
+  letter-spacing: 0;
+}
+
+/* --- probability table --------------------------------------------------- */
+
+.bars {
+  font-family: var(--mono);
+  font-size: .72rem;
+  display: grid;
+  gap: .28rem;
+}
+
+.bar-row {
+  display: grid;
+  grid-template-columns: 1.4ch 1fr 5.5ch;
+  align-items: center;
+  gap: .75rem;
+  color: var(--ink-soft);
+  transition: color .2s ease;
+}
+
+.bar-row.top { color: var(--ink); }
+
+.track {
+  height: 9px;
+  background: rgba(23,25,28,.06);
+  box-shadow: inset 0 0 0 1px rgba(23,25,28,.07);
+  overflow: hidden;
+}
+
+.fill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent-dim);
+  transform-origin: left;
+  transition: width .32s cubic-bezier(.2,.7,.25,1), background .32s ease;
+}
+
+.bar-row.top .fill { background: var(--accent); }
+
+.value { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* --- the machine's view -------------------------------------------------- */
+
+.machine-view {
+  margin-top: 2.2rem;
+  padding-top: 1.3rem;
+  border-top: 1px solid var(--rule);
+  display: flex;
+  gap: 1.2rem;
+  align-items: flex-start;
+}
+
+.machine-view img {
+  width: 112px;
+  height: 112px;
+  flex: none;
+  display: block;
+  /* Nearest-neighbour keeps the 28x28 grid honest instead of smoothing it
+     into something the network never saw. */
+  image-rendering: pixelated;
+  background: #17191c;
+  box-shadow: 0 0 0 1px var(--rule);
+}
+
+.machine-view .caption {
+  font-size: .88rem;
+  line-height: 1.55;
+  color: var(--ink-soft);
+  font-style: italic;
+}
+
+.machine-view .caption b {
+  display: block;
+  font-family: var(--mono);
+  font-style: normal;
+  font-size: .62rem;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+  color: var(--ink);
+  margin-bottom: .45rem;
+}
+
+footer {
+  margin-top: 3.5rem;
+  padding-top: .8rem;
+  border-top: 1px solid var(--ink);
+  font-family: var(--mono);
+  font-size: .62rem;
+  letter-spacing: .13em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+  animation: rise .7s .24s both;
+}
+
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * { animation: none !important; transition: none !important; }
+}
+</style>
+</head>
+<body>
+<main class="sheet">
+
+  <header>
+    <h1>Handwriting, <em>measured</em></h1>
+    <div class="masthead-meta">
+      Convolutional classifier<br>
+      MNIST &middot; 10 classes
+    </div>
+  </header>
+
+  <div class="columns">
+
+    <section class="plate">
+      <p class="column-label">Specimen &mdash; draw here</p>
+      <div class="field">
+        <canvas id="pad"></canvas>
+        <div class="hint" id="hint">one digit, 0&ndash;9</div>
+      </div>
+      <div class="plate-tools">
+        <button id="clear" type="button">Clear &nbsp;&middot;&nbsp; C</button>
+        <span class="status" id="status">awaiting ink</span>
+      </div>
+    </section>
+
+    <section class="readout">
+      <p class="column-label">Reading</p>
+
+      <div class="verdict">
+        <div class="glyph idle" id="glyph">&mdash;</div>
+        <div class="verdict-meta">
+          confidence
+          <strong id="confidence">&mdash;</strong>
+        </div>
+      </div>
+
+      <div class="bars" id="bars"></div>
+
+      <div class="machine-view">
+        <img id="preview" alt="The 28 by 28 pixel image the network receives">
+        <p class="caption">
+          <b>What the network sees</b>
+          Your stroke is cropped to its bounding box, scaled into a 20&times;20
+          field, and shifted until its centre of mass sits in the middle &mdash;
+          the same preparation every MNIST image received.
+        </p>
+      </div>
+    </section>
+
+  </div>
+
+  <footer>
+    <span id="model-info">loading model&hellip;</span>
+    <span>Local inference &middot; nothing leaves this machine</span>
+  </footer>
+
+</main>
+
+<script>
+"use strict";
+
+// --- canvas setup ----------------------------------------------------------
+
+const pad = document.getElementById("pad");
+const context = pad.getContext("2d", { willReadFrequently: true });
+const hint = document.getElementById("hint");
+const status = document.getElementById("status");
+const glyph = document.getElementById("glyph");
+const confidence = document.getElementById("confidence");
+const preview = document.getElementById("preview");
+const bars = document.getElementById("bars");
+
+// Relative stroke weight. MNIST strokes occupy roughly an eighth of the
+// digit's height, so the pen has to scale with the canvas to land a drawing
+// in the same range as the training data.
+const STROKE_RATIO = 0.085;
+
+// Minimum gap between predictions while a stroke is still in progress.
+const LIVE_INTERVAL_MS = 300;
+
+let hasInk = false;
+let drawing = false;
+let lastSentAt = 0;
+let pending = false;
+
+/** Size the backing store to the element's true device pixels and re-apply
+ *  the pen settings, which a resize resets. Any existing drawing is dropped;
+ *  scaling ink across a resize would distort the very thing we measure. */
+function resizeCanvas() {
+  const ratio = window.devicePixelRatio || 1;
+  const cssSize = pad.getBoundingClientRect().width;
+  if (cssSize === 0) return;
+
+  pad.width = Math.round(cssSize * ratio);
+  pad.height = Math.round(cssSize * ratio);
+
+  context.scale(ratio, ratio);
+  context.lineWidth = cssSize * STROKE_RATIO;
+  context.lineCap = "round";
+  context.lineJoin = "round";
+  context.strokeStyle = "#17191c";
+
+  clear();
+}
+
+function positionOf(event) {
+  const box = pad.getBoundingClientRect();
+  return { x: event.clientX - box.left, y: event.clientY - box.top };
+}
+
+function startStroke(event) {
+  drawing = true;
+  pad.setPointerCapture(event.pointerId);
+  const point = positionOf(event);
+  context.beginPath();
+  context.moveTo(point.x, point.y);
+  // A tap with no movement should still leave a dot, so draw a zero-length
+  // segment immediately; the round line cap turns it into a disc.
+  context.lineTo(point.x, point.y);
+  context.stroke();
+  markInked();
+}
+
+function extendStroke(event) {
+  if (!drawing) return;
+  const point = positionOf(event);
+  context.lineTo(point.x, point.y);
+  context.stroke();
+
+  const now = performance.now();
+  if (now - lastSentAt > LIVE_INTERVAL_MS) predict();
+}
+
+function endStroke(event) {
+  if (!drawing) return;
+  drawing = false;
+  if (pad.hasPointerCapture(event.pointerId)) pad.releasePointerCapture(event.pointerId);
+  predict();
+}
+
+function markInked() {
+  if (hasInk) return;
+  hasInk = true;
+  hint.classList.add("hidden");
+}
+
+function clear() {
+  context.clearRect(0, 0, pad.width, pad.height);
+  hasInk = false;
+  hint.classList.remove("hidden");
+  glyph.textContent = "—";
+  glyph.classList.add("idle");
+  confidence.textContent = "—";
+  preview.removeAttribute("src");
+  status.textContent = "awaiting ink";
+  renderBars(new Array(10).fill(0), -1);
+}
+
+// --- readout ---------------------------------------------------------------
+
+/** Build the ten probability rows once, then reuse the nodes on every update
+ *  so the CSS width transition has something continuous to animate. */
+const rows = Array.from({ length: 10 }, (unused, digit) => {
+  const row = document.createElement("div");
+  row.className = "bar-row";
+
+  const label = document.createElement("span");
+  label.textContent = digit;
+
+  const track = document.createElement("div");
+  track.className = "track";
+  const fill = document.createElement("div");
+  fill.className = "fill";
+  track.appendChild(fill);
+
+  const value = document.createElement("span");
+  value.className = "value";
+  value.textContent = ".000";
+
+  row.append(label, track, value);
+  bars.appendChild(row);
+  return { row, fill, value };
+});
+
+function renderBars(probabilities, topIndex) {
+  rows.forEach((row, digit) => {
+    const p = probabilities[digit];
+    row.fill.style.width = (p * 100).toFixed(2) + "%";
+    row.value.textContent = p.toFixed(3).replace(/^0/, "");
+    row.row.classList.toggle("top", digit === topIndex);
+  });
+}
+
+function showResult(result) {
+  glyph.textContent = result.prediction;
+  glyph.classList.remove("idle");
+  confidence.textContent = (result.probabilities[result.prediction] * 100).toFixed(1) + "%";
+  preview.src = result.preview;
+  renderBars(result.probabilities, result.prediction);
+  status.textContent = "read";
+}
+
+// --- talking to the server -------------------------------------------------
+
+async function predict() {
+  // One request in flight at a time. Drawing generates events far faster than
+  // the round trip, and queueing them would only render stale answers.
+  if (pending || !hasInk) return;
+  pending = true;
+  lastSentAt = performance.now();
+  glyph.classList.add("settling");
+
+  try {
+    const response = await fetch("/predict", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ image: pad.toDataURL("image/png") }),
+    });
+    const result = await response.json();
+
+    if (!response.ok) {
+      status.textContent = "error: " + (result.error || response.status);
+    } else if (result.empty) {
+      status.textContent = "awaiting ink";
+    } else {
+      showResult(result);
+    }
+  } catch (error) {
+    status.textContent = "server unreachable";
+  } finally {
+    glyph.classList.remove("settling");
+    pending = false;
+  }
+}
+
+async function loadModelInfo() {
+  const info = document.getElementById("model-info");
+  try {
+    const response = await fetch("/health");
+    const health = await response.json();
+    info.textContent =
+      "Small CNN · " + (health.test_accuracy * 100).toFixed(2) +
+      "% on 10,000 held-out digits · " + health.device;
+  } catch (error) {
+    info.textContent = "model info unavailable";
+  }
+}
+
+// --- wiring ----------------------------------------------------------------
+
+pad.addEventListener("pointerdown", startStroke);
+pad.addEventListener("pointermove", extendStroke);
+pad.addEventListener("pointerup", endStroke);
+pad.addEventListener("pointercancel", endStroke);
+
+document.getElementById("clear").addEventListener("click", clear);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "c" || event.key === "C") clear();
+});
+
+window.addEventListener("resize", resizeCanvas);
+resizeCanvas();
+loadModelInfo();
+</script>
+</body>
+</html>
