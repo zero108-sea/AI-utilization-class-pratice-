@@ -1,0 +1,837 @@
+/* Fridge interior: cool enamel walls, glass shelves, masking-tape labels. */
+:root {
+  --wall: #f9fbfb;
+  --glass: #e6eff2;
+  --glass-edge: #c9dbe1;
+  --steel: #4f5f66;
+  --ink: #1f2a2e;
+  --tape: #f2d57a;
+  --tape-shade: #e3c25c;
+  --kimchi: #b8432f;
+  --scallion: #2f6b45;
+  --scallion-dark: #245437;
+
+  --font-display: 'Do Hyeon', system-ui, sans-serif;
+  --font-body: 'Gowun Dodum', system-ui, sans-serif;
+
+  --radius-door: 28px;
+  --radius-control: 10px;
+  --space: 8px;
+
+  color-scheme: light;
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.65;
+  color: var(--ink);
+  background: var(--wall);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  /* The faint vertical gradient is the fridge light falling from the top. */
+  background: linear-gradient(180deg, #ffffff 0%, var(--wall) 240px);
+}
+
+.page {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: calc(var(--space) * 6) calc(var(--space) * 3) calc(var(--space) * 10);
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  font-weight: 400;
+  margin: 0;
+  line-height: 1.2;
+}
+
+.masthead h1 {
+  font-size: clamp(2.1rem, 7vw, 3rem);
+  letter-spacing: -0.01em;
+}
+
+.masthead p {
+  margin: calc(var(--space) * 1) 0 calc(var(--space) * 4);
+  color: var(--steel);
+  max-width: 34em;
+}
+
+/* Photo area: a fridge door with a handle. */
+.door {
+  position: relative;
+  display: grid;
+  place-items: center;
+  min-height: 280px;
+  border-radius: var(--radius-door);
+  border: 2px solid var(--glass-edge);
+  background: var(--glass);
+  cursor: pointer;
+  overflow: hidden;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.door:hover,
+.door--drag {
+  border-color: var(--steel);
+}
+
+.door--drag {
+  background: #dbe8ec;
+}
+
+.door--filled {
+  min-height: 0;
+  background: var(--ink);
+}
+
+.door--disabled {
+  cursor: progress;
+}
+
+.door:has(+ input:focus-visible) {
+  outline: 3px solid var(--scallion);
+  outline-offset: 3px;
+}
+
+.door__photo {
+  display: block;
+  width: 100%;
+  max-height: 460px;
+  object-fit: contain;
+}
+
+.door__empty {
+  display: grid;
+  gap: var(--space);
+  padding: calc(var(--space) * 5) calc(var(--space) * 4);
+  text-align: center;
+  color: var(--steel);
+}
+
+.door__empty strong {
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 1.45rem;
+  color: var(--ink);
+}
+
+.door__handle {
+  justify-self: center;
+  width: 72px;
+  height: 10px;
+  margin-bottom: calc(var(--space) * 2);
+  border-radius: 5px;
+  background: var(--steel);
+  opacity: 0.55;
+}
+
+.picker {
+  display: grid;
+  gap: calc(var(--space) * 1.5);
+  justify-items: start;
+}
+
+/* Buttons */
+.btn {
+  font: inherit;
+  border-radius: var(--radius-control);
+  padding: calc(var(--space) * 1.25) calc(var(--space) * 2.5);
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+.btn:focus-visible,
+.tape button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid var(--scallion);
+  outline-offset: 2px;
+}
+
+.btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.btn--primary {
+  background: var(--scallion);
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  padding: calc(var(--space) * 1.5) calc(var(--space) * 3.5);
+}
+
+.btn--primary:not(:disabled):hover {
+  background: var(--scallion-dark);
+}
+
+.btn--quiet {
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--glass-edge);
+}
+
+.btn--quiet:not(:disabled):hover {
+  border-color: var(--steel);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--space) * 2);
+  margin-top: calc(var(--space) * 3);
+}
+
+.hint {
+  margin: 0;
+  color: var(--steel);
+  font-size: 0.94rem;
+}
+
+.notice {
+  margin: calc(var(--space) * 2) 0 0;
+  padding: calc(var(--space) * 1.5) calc(var(--space) * 2);
+  border-radius: var(--radius-control);
+  background: var(--glass);
+}
+
+.notice p {
+  margin: 0 0 var(--space);
+}
+
+.notice--error {
+  background: #f8e6e2;
+  color: #7c2a1c;
+  border-left: 4px solid var(--kimchi);
+}
+
+/* Result: shelves */
+.result {
+  margin-top: calc(var(--space) * 6);
+}
+
+.result__head {
+  display: grid;
+  gap: calc(var(--space) * 0.5);
+  margin-bottom: calc(var(--space) * 3);
+}
+
+.result__head h2 {
+  font-size: 1.9rem;
+}
+
+.shelves {
+  display: grid;
+  gap: calc(var(--space) * 3);
+}
+
+.shelf {
+  position: relative;
+  padding-bottom: calc(var(--space) * 2);
+}
+
+/* The glass shelf the labels sit on: a thick translucent edge with a highlight. */
+.shelf::after {
+  content: '';
+  position: absolute;
+  left: -8px;
+  right: -8px;
+  bottom: 0;
+  height: 9px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.9) 0 2px, var(--glass-edge) 2px 100%);
+  box-shadow: 0 6px 10px -6px rgba(79, 95, 102, 0.45);
+}
+
+.shelf__name {
+  font-size: 1.05rem;
+  color: var(--steel);
+  margin-bottom: var(--space);
+}
+
+.shelf__items {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space) * 1.25) calc(var(--space) * 1.5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A strip of masking tape with torn ends. */
+.tape {
+  --tilt: -1.2deg;
+  display: inline-flex;
+  align-items: center;
+  background: var(--tape);
+  transform: rotate(var(--tilt));
+  clip-path: polygon(
+    0 8%, 3px 0, 6px 10%, 4px 30%, 7px 50%, 3px 72%, 6px 90%, 2px 100%,
+    calc(100% - 3px) 100%, calc(100% - 6px) 88%, calc(100% - 2px) 70%, calc(100% - 7px) 48%,
+    calc(100% - 3px) 28%, calc(100% - 6px) 10%, 100% 0
+  );
+  padding: 0 10px;
+}
+
+.tape:nth-child(even) {
+  --tilt: 1deg;
+}
+
+.tape:nth-child(3n) {
+  --tilt: -0.4deg;
+}
+
+.tape--unsure {
+  background: repeating-linear-gradient(135deg, #f6e7b4 0 6px, #f1dfa3 6px 12px);
+  color: #5c5130;
+}
+
+.tape button {
+  font: inherit;
+  background: none;
+  border: 0;
+  color: inherit;
+  cursor: pointer;
+}
+
+.tape__label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 7px 4px 7px 6px;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+}
+
+.tape__qty {
+  font-family: var(--font-body);
+  font-size: 0.82rem;
+  color: #6b5a22;
+}
+
+.tape__flag {
+  font-family: var(--font-body);
+  font-size: 0.75rem;
+  color: var(--kimchi);
+}
+
+.tape__remove {
+  padding: 4px 6px;
+  font-size: 1.15rem;
+  line-height: 1;
+  color: #6b5a22;
+}
+
+.tape__remove:hover {
+  color: var(--kimchi);
+}
+
+.tape__form input {
+  font: inherit;
+  font-family: var(--font-display);
+  font-size: 1.12rem;
+  width: 9em;
+  margin: 4px 0;
+  padding: 2px 6px;
+  border: 1px solid var(--tape-shade);
+  border-radius: 4px;
+  background: #fff8de;
+}
+
+/* Add form */
+.add {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: calc(var(--space) * 1.5);
+  margin-top: calc(var(--space) * 2);
+}
+
+.add__field {
+  display: grid;
+  gap: 4px;
+  flex: 1 1 180px;
+  font-size: 0.94rem;
+  color: var(--steel);
+}
+
+.add__field--narrow {
+  flex: 0 1 140px;
+}
+
+.add input,
+.add select {
+  font: inherit;
+  color: var(--ink);
+  padding: calc(var(--space) * 1.1) calc(var(--space) * 1.5);
+  border: 2px solid var(--glass-edge);
+  border-radius: var(--radius-control);
+  background: #fff;
+}
+
+.add__problem {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.actions--end {
+  margin-top: calc(var(--space) * 5);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@media (max-width: 420px) {
+  .page {
+    padding-top: calc(var(--space) * 4);
+  }
+
+  .door {
+    min-height: 220px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+  }
+}
+
+/* ---------- Steps 2–3 ---------- */
+
+a {
+  color: var(--scallion);
+  text-underline-offset: 3px;
+}
+
+a:focus-visible,
+.link:focus-visible,
+.card:focus-visible {
+  outline: 3px solid var(--scallion);
+  outline-offset: 2px;
+}
+
+.link {
+  font: inherit;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--scallion);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.btn--danger {
+  background: var(--kimchi);
+  color: #fff;
+}
+
+a.btn {
+  display: inline-block;
+  text-decoration: none;
+}
+
+/* Top bar: the fridge's top trim. */
+.topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space) calc(var(--space) * 3);
+  max-width: 680px;
+  margin: 0 auto;
+  padding: calc(var(--space) * 2) calc(var(--space) * 3) 0;
+}
+
+.topbar__nav {
+  display: flex;
+  gap: calc(var(--space) * 2.5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.topbar__nav a {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  color: var(--steel);
+  text-decoration: none;
+  padding-bottom: 2px;
+  border-bottom: 3px solid transparent;
+}
+
+.topbar__nav a[aria-current='page'] {
+  color: var(--ink);
+  border-bottom-color: var(--tape);
+}
+
+.topbar__profile {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--space) * 1.5);
+  font-size: 0.94rem;
+}
+
+.topbar__profile select {
+  font: inherit;
+  padding: 4px 8px;
+  border: 2px solid var(--glass-edge);
+  border-radius: var(--radius-control);
+  background: #fff;
+}
+
+.scan__manual {
+  margin-top: calc(var(--space) * 2);
+}
+
+.back {
+  margin: 0 0 calc(var(--space) * 2);
+}
+
+.empty {
+  display: grid;
+  gap: calc(var(--space) * 2);
+  justify-items: start;
+}
+
+.empty h1 {
+  font-size: 2rem;
+}
+
+.empty p {
+  margin: 0;
+  color: var(--steel);
+}
+
+/* Label rows reused from the shelves. */
+.labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space) * 1.25) calc(var(--space) * 1.5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.labels--small {
+  margin: calc(var(--space) * 1.5) 0;
+}
+
+.labels--small .tape__label {
+  font-size: 0.98rem;
+  padding: 4px 2px;
+}
+
+.tape__label--static {
+  cursor: default;
+}
+
+.tape--allergen {
+  background: #f6d2c9;
+  outline: 2px solid var(--kimchi);
+}
+
+/* To-buy items: a torn shopping-list slip, not tape. */
+.memo-label {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 2px dashed var(--steel);
+  border-radius: 4px;
+  background: #fff;
+  font-family: var(--font-display);
+  font-size: 1.08rem;
+}
+
+/* Conditions form */
+.conditions {
+  display: grid;
+  gap: calc(var(--space) * 2);
+  padding: calc(var(--space) * 3);
+  border-radius: 18px;
+  background: var(--glass);
+}
+
+.choice {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.choice legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 0.94rem;
+  color: var(--steel);
+}
+
+.choice__options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space);
+}
+
+.chip {
+  position: relative;
+  padding: 6px 14px;
+  border: 2px solid var(--glass-edge);
+  border-radius: 999px;
+  background: #fff;
+  cursor: pointer;
+  user-select: none;
+}
+
+.chip input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.chip:has(input:focus-visible) {
+  outline: 3px solid var(--scallion);
+  outline-offset: 2px;
+}
+
+.chip--on {
+  border-color: var(--scallion);
+  background: var(--scallion);
+  color: #fff;
+}
+
+.conditions .actions {
+  margin-top: var(--space);
+}
+
+/* Recipe cards: notes held to the fridge door by a magnet. */
+.result__title {
+  font-size: 1.6rem;
+  margin-bottom: calc(var(--space) * 2);
+}
+
+.cards {
+  display: grid;
+  gap: calc(var(--space) * 3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.card {
+  position: relative;
+  display: block;
+  padding: calc(var(--space) * 3) calc(var(--space) * 3) calc(var(--space) * 2.5);
+  background: #fff;
+  border: 1px solid var(--glass-edge);
+  border-radius: 6px;
+  color: var(--ink);
+  text-decoration: none;
+  box-shadow: 0 10px 18px -14px rgba(79, 95, 102, 0.6);
+}
+
+.card::before {
+  content: '';
+  position: absolute;
+  top: -9px;
+  left: 28px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--kimchi);
+  box-shadow: inset -3px -3px 0 rgba(0, 0, 0, 0.18);
+}
+
+.cards li:nth-child(3n + 2) .card::before {
+  background: var(--scallion);
+}
+
+.cards li:nth-child(3n) .card::before {
+  background: var(--tape-shade);
+}
+
+.card:hover {
+  border-color: var(--steel);
+}
+
+.card h3 {
+  font-size: 1.45rem;
+}
+
+.card p {
+  margin: 6px 0 0;
+}
+
+.card__meta {
+  color: var(--steel);
+  font-size: 0.92rem;
+}
+
+/* Recipe detail */
+.recipe__head h1 {
+  font-size: clamp(2rem, 6vw, 2.6rem);
+}
+
+.recipe__summary {
+  margin: var(--space) 0 0;
+  color: var(--steel);
+}
+
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space) * 1) calc(var(--space) * 4);
+  margin: calc(var(--space) * 2.5) 0 0;
+}
+
+.facts div {
+  display: grid;
+}
+
+.facts dt {
+  font-size: 0.82rem;
+  color: var(--steel);
+}
+
+.facts dd {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+}
+
+.recipe__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--space) * 1.5);
+  margin-top: calc(var(--space) * 3);
+}
+
+.recipe__actions .notice {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+.recipe__section {
+  margin-top: calc(var(--space) * 5);
+}
+
+.recipe__section h2,
+.notes h2 {
+  font-size: 1.4rem;
+  margin-bottom: calc(var(--space) * 1.5);
+}
+
+/* Steps are a real sequence, so they get big numbers. */
+.steps {
+  counter-reset: step;
+  display: grid;
+  gap: calc(var(--space) * 2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  counter-increment: step;
+  display: grid;
+  grid-template-columns: 2.2rem 1fr;
+  gap: calc(var(--space) * 1.5);
+  max-width: 36em;
+}
+
+.steps li::before {
+  content: counter(step);
+  font-family: var(--font-display);
+  font-size: 1.6rem;
+  line-height: 1.1;
+  color: var(--scallion);
+}
+
+.tip {
+  margin: calc(var(--space) * 3) 0 0;
+  padding: calc(var(--space) * 1.5) calc(var(--space) * 2);
+  background: #fbf3d6;
+  border-radius: var(--radius-control);
+}
+
+.disclaimer {
+  margin-top: calc(var(--space) * 5);
+  font-size: 0.86rem;
+  color: var(--steel);
+}
+
+/* Saved list, notes, profile */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--space) * 1.5);
+  margin-bottom: calc(var(--space) * 3);
+}
+
+.filters input,
+.filters select,
+.notes textarea,
+.profile input {
+  font: inherit;
+  color: var(--ink);
+  padding: calc(var(--space) * 1.1) calc(var(--space) * 1.5);
+  border: 2px solid var(--glass-edge);
+  border-radius: var(--radius-control);
+  background: #fff;
+}
+
+.notes {
+  display: grid;
+  gap: calc(var(--space) * 2);
+  margin-top: calc(var(--space) * 5);
+  padding-top: calc(var(--space) * 4);
+  border-top: 2px solid var(--glass);
+}
+
+.notes textarea {
+  resize: vertical;
+}
+
+.notes .actions {
+  margin-top: 0;
+}
+
+.profile {
+  display: grid;
+  gap: calc(var(--space) * 3);
+}
+
+.profile .actions {
+  margin-top: var(--space);
+}
+
+.field-error {
+  color: var(--kimchi);
+}
+
+[aria-invalid='true'] {
+  border-color: var(--kimchi) !important;
+}
+
+.danger {
+  margin-top: calc(var(--space) * 6);
+}

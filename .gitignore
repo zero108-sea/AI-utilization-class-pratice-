@@ -1,1 +1,6 @@
 .venv/
+
+# Secrets: never commit env files (any folder)
+.env
+.env.*
+!.env.example
