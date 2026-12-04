@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Ingredient, Profile, Recipe, RecipeOptions } from '../../shared/types.ts';
+import { LoadingStatus, RECIPE_STAGES } from '../components/LoadingStatus.tsx';
 import { errorMessage } from '../lib/api.ts';
 import { useServices } from '../lib/context.tsx';
 import { CUISINE_LABEL, DIFFICULTY_LABEL, MINUTES_CHOICES, MISSING_CHOICES } from '../lib/labels.ts';
@@ -19,6 +20,15 @@ export function RecipesPage({ ingredients, options, onOptionsChange, recipes, se
   const { api } = useServices();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const cardsTitle = useRef<HTMLHeadingElement>(null);
+  // Set after new recipes arrive so focus (and the viewport) jumps past the long conditions form.
+  const [focusCards, setFocusCards] = useState(false);
+
+  useEffect(() => {
+    if (!focusCards) return;
+    cardsTitle.current?.focus();
+    setFocusCards(false);
+  }, [focusCards]);
 
   if (!ingredients || ingredients.length === 0) {
     return (
@@ -45,6 +55,7 @@ export function RecipesPage({ ingredients, options, onOptionsChange, recipes, se
         profileId: profile?.id ?? null,
       });
       onRecipes(next, [...excludeTitles, ...next.map((r) => r.title)]);
+      setFocusCards(true);
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -93,12 +104,8 @@ export function RecipesPage({ ingredients, options, onOptionsChange, recipes, se
           <button type="submit" className="btn btn--primary" disabled={loading}>
             {loading ? '레시피 만드는 중…' : '레시피 추천받기'}
           </button>
-          {loading && (
-            <p className="hint" role="status">
-              보통 10~40초 걸려요.
-            </p>
-          )}
         </div>
+        <LoadingStatus active={loading} stages={RECIPE_STAGES} expect="보통 15초쯤 걸려요" />
       </form>
 
       {error && (
@@ -108,9 +115,9 @@ export function RecipesPage({ ingredients, options, onOptionsChange, recipes, se
       )}
 
       {recipes.length > 0 && (
-        <section className="result" aria-labelledby="cards-title">
-          <h2 id="cards-title" className="result__title">
-            추천 레시피
+        <section className={`result${loading ? ' result--stale' : ''}`} aria-labelledby="cards-title" aria-busy={loading}>
+          <h2 id="cards-title" className="result__title" ref={cardsTitle} tabIndex={-1}>
+            추천 레시피 {recipes.length}개
           </h2>
           <ul className="cards">
             {recipes.map((r) => {
@@ -130,7 +137,7 @@ export function RecipesPage({ ingredients, options, onOptionsChange, recipes, se
           </ul>
           <div className="actions">
             <button type="button" className="btn btn--quiet" disabled={loading} onClick={() => generate(true)}>
-              다른 레시피 추천받기
+              {loading ? '다른 레시피 찾는 중…' : '다른 레시피 추천받기'}
             </button>
           </div>
         </section>

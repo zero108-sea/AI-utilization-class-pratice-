@@ -8,6 +8,9 @@
   --tape: #f2d57a;
   --tape-shade: #e3c25c;
   --kimchi: #b8432f;
+  /* Kimchi red dark enough for small text on tape and pale backgrounds (≥4.5:1). */
+  --kimchi-dark: #7c2a1c;
+  --kimchi-pale: #f8e6e2;
   --scallion: #2f6b45;
   --scallion-dark: #245437;
 
@@ -17,6 +20,8 @@
   --radius-door: 28px;
   --radius-control: 10px;
   --space: 8px;
+  /* Minimum touch target. */
+  --tap: 44px;
 
   color-scheme: light;
   font-family: var(--font-body);
@@ -146,6 +151,7 @@ h3 {
   border-radius: var(--radius-control);
   padding: calc(var(--space) * 1.25) calc(var(--space) * 2.5);
   border: 2px solid transparent;
+  min-height: var(--tap);
   cursor: pointer;
 }
 
@@ -210,8 +216,8 @@ select:focus-visible {
 }
 
 .notice--error {
-  background: #f8e6e2;
-  color: #7c2a1c;
+  background: var(--kimchi-pale);
+  color: var(--kimchi-dark);
   border-left: 4px solid var(--kimchi);
 }
 
@@ -321,12 +327,20 @@ select:focus-visible {
 
 .tape__flag {
   font-family: var(--font-body);
-  font-size: 0.75rem;
-  color: var(--kimchi);
+  font-size: 0.8rem;
+  color: var(--kimchi-dark);
+}
+
+.tape--allergen .tape__flag {
+  font-weight: 700;
 }
 
 .tape__remove {
-  padding: 4px 6px;
+  display: inline-grid;
+  place-items: center;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0;
   font-size: 1.15rem;
   line-height: 1;
   color: #6b5a22;
@@ -469,6 +483,9 @@ a.btn {
 }
 
 .topbar__nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
   font-family: var(--font-display);
   font-size: 1.1rem;
   color: var(--steel);
@@ -489,8 +506,15 @@ a.btn {
   font-size: 0.94rem;
 }
 
+.topbar__profile a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
+}
+
 .topbar__profile select {
   font: inherit;
+  min-height: var(--tap);
   padding: 4px 8px;
   border: 2px solid var(--glass-edge);
   border-radius: var(--radius-control);
@@ -503,6 +527,12 @@ a.btn {
 
 .back {
   margin: 0 0 calc(var(--space) * 2);
+}
+
+.back a {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
 }
 
 .empty {
@@ -593,6 +623,9 @@ a.btn {
 
 .chip {
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap);
   padding: 6px 14px;
   border: 2px solid var(--glass-edge);
   border-radius: 999px;
@@ -834,4 +867,115 @@ a.btn {
 
 .danger {
   margin-top: calc(var(--space) * 6);
+}
+
+/* Headings that receive focus after async results arrive; the outline only shows for keyboard users. */
+[tabindex='-1']:focus {
+  outline: none;
+}
+
+[tabindex='-1']:focus-visible {
+  outline: 3px solid var(--scallion);
+  outline-offset: 4px;
+}
+
+h2[tabindex='-1'] {
+  scroll-margin-top: calc(var(--space) * 3);
+}
+
+/* Slow AI calls: the fridge light flickering on while it works. */
+.loading--on {
+  display: grid;
+  gap: calc(var(--space) * 0.75);
+  margin-top: calc(var(--space) * 2);
+  padding: calc(var(--space) * 1.5) calc(var(--space) * 2);
+  border-radius: var(--radius-control);
+  background: var(--glass);
+  border: 1px solid var(--glass-edge);
+}
+
+.loading__text {
+  margin: 0;
+}
+
+.loading:not(.loading--on) .loading__text {
+  /* Kept mounted (empty) so screen readers catch the first message. */
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.loading__light {
+  position: relative;
+  height: 6px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--glass-edge);
+}
+
+.loading__light::after {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  border-radius: 3px;
+  background: var(--tape);
+  animation: fridge-light 1.6s ease-in-out infinite;
+}
+
+@keyframes fridge-light {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(300%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading__light::after {
+    animation: none;
+    width: 100%;
+    opacity: 0.6;
+  }
+}
+
+.result--stale .cards {
+  opacity: 0.55;
+}
+
+/* One-off confirmation after save/delete/profile actions: a tape note across the top. */
+.flash {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space);
+  margin-bottom: calc(var(--space) * 3);
+  padding: 0 0 0 calc(var(--space) * 2);
+  background: var(--tape);
+  border-radius: 4px;
+  box-shadow: 0 8px 14px -12px rgba(79, 95, 102, 0.6);
+}
+
+.flash p {
+  margin: calc(var(--space) * 1.25) 0;
+}
+
+.flash__close {
+  flex: none;
+  min-width: var(--tap);
+  min-height: var(--tap);
+  font: inherit;
+  font-size: 1.2rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.flash__close:focus-visible {
+  outline: 3px solid var(--scallion);
+  outline-offset: -3px;
 }

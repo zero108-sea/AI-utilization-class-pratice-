@@ -71,11 +71,17 @@ export function SavedListPage({ profile }: { profile: Profile | null }) {
         </p>
       )}
 
-      {items && items.length === 0 && (
-        <p className="notice">
-          {filtering ? '조건에 맞는 레시피가 없어요.' : "아직 저장한 레시피가 없어요. 추천받은 레시피에서 '저장'을 누르세요."}
-        </p>
-      )}
+      {items === null && !error && <p className="hint">레시피를 꺼내는 중…</p>}
+
+      {items && items.length === 0 &&
+        (filtering ? (
+          <p className="notice">조건에 맞는 레시피가 없어요. 검색어나 요리 종류를 바꿔 보세요.</p>
+        ) : (
+          <div className="notice">
+            <p>아직 저장한 레시피가 없어요. 추천받은 레시피에서 '저장'을 누르면 여기에 붙여 둘게요.</p>
+            <a href={href({ name: 'recipes' })}>레시피 추천받으러 가기</a>
+          </div>
+        ))}
 
       {items && items.length > 0 && (
         <ul className="cards">

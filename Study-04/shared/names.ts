@@ -22,3 +22,38 @@ export function namesMatch(a: string, b: string): boolean {
 export function findMatch(name: string, list: readonly string[]): string | undefined {
   return list.find((entry) => namesMatch(name, entry));
 }
+
+/**
+ * Allergy check for an ingredient name. Deliberately looser than `namesMatch`
+ * (over-filtering is the safe direction): normalized substring containment in
+ * either direction with no minimum length, so "게" hits "꽃게", "굴" hits
+ * "굴소스", "닭" hits "닭가슴살".
+ */
+export function allergenMatch(allergen: string, name: string): boolean {
+  const a = normalizeName(allergen);
+  const n = normalizeName(name);
+  if (!a || !n) return false;
+  return n.includes(a) || a.includes(n);
+}
+
+/** Returns the first allergy in `allergies` that matches ingredient `name`, if any. */
+export function findAllergen(name: string, allergies: readonly string[]): string | undefined {
+  return allergies.find((a) => allergenMatch(a, name));
+}
+
+/**
+ * Allergy check for free text (recipe title, steps, tips). Allergens of 2+
+ * characters match as a substring anywhere. A 1-character allergen only
+ * matches a word that starts with it ("게살", "굴소스를", "닭을"); plain
+ * substring would hit common endings like "부드럽게" and drop every recipe.
+ * Compounds such as "꽃게" are still caught via the ingredient list.
+ */
+export function allergenInText(allergen: string, text: string): boolean {
+  const a = normalizeName(allergen);
+  if (!a) return false;
+  if (a.length >= 2) return normalizeName(text).includes(a);
+  return text
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .some((word) => word.startsWith(a));
+}

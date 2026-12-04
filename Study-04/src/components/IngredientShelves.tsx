@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { findMatch } from '../../shared/names.ts';
+import { findAllergen } from '../../shared/names.ts';
 import { CATEGORIES, type Category, type Ingredient } from '../../shared/types.ts';
 
 interface Props {
@@ -46,7 +46,7 @@ export function IngredientShelves({ ingredients, onChange, allergies = [] }: Pro
           <h3 className="shelf__name">{category}</h3>
           <ul className="shelf__items">
             {items.map(({ item, index }) => {
-              const allergen = findMatch(item.name, allergies);
+              const allergen = findAllergen(item.name, allergies);
               return (
               <li
                 key={`${item.name}-${index}`}
