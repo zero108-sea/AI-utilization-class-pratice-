@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { DEFAULT_RECIPE_OPTIONS, type Ingredient, type ProfileInput, type Recipe, type RecipeOptions } from '../shared/types.ts';
 import { TopBar } from './components/TopBar.tsx';
 import { useServices } from './lib/context.tsx';
-import { navigate, useRoute } from './lib/router.ts';
+import { navigate, useRoute, type Route } from './lib/router.ts';
 import { KEYS, useStoredState } from './lib/storage.ts';
 import { useProfiles } from './lib/useProfiles.ts';
 import { ProfilePage } from './pages/ProfilePage.tsx';
@@ -11,6 +11,12 @@ import { RecipesPage } from './pages/RecipesPage.tsx';
 import { SavedDetailPage } from './pages/SavedDetailPage.tsx';
 import { SavedListPage } from './pages/SavedListPage.tsx';
 import { ScanPage } from './pages/ScanPage.tsx';
+
+/** A one-off confirmation shown at the top of the page an action lands on. */
+interface Flash {
+  text: string;
+  on: Route['name'];
+}
 
 const sameNames = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
@@ -32,6 +38,12 @@ export default function App() {
   const [savedVersion, setSavedVersion] = useState(0);
   // A recipe the user tried to save before having a profile; saved right after creating one.
   const [pendingSave, setPendingSave] = useState<Recipe | null>(null);
+  const [flash, setFlash] = useState<Flash | null>(null);
+
+  // A flash belongs to the page it was meant for; leaving that page drops it.
+  useEffect(() => {
+    setFlash((f) => (f && f.on === route.name ? f : null));
+  }, [route]);
 
   useEffect(() => {
     if (!active) {
@@ -73,11 +85,11 @@ export default function App() {
     });
   }
 
-  async function toggleSave(recipe: Recipe) {
+  async function toggleSave(recipe: Recipe): Promise<boolean> {
     if (!active) {
       setPendingSave(recipe);
       navigate({ name: 'newProfile' });
-      return;
+      return false;
     }
     if (savedIds.has(recipe.id)) {
       await api.deleteSaved(active.id, recipe.id);
@@ -86,6 +98,7 @@ export default function App() {
       await api.saveRecipe(active.id, recipe);
       markSaved(recipe.id, true);
     }
+    return true;
   }
 
   async function createProfile(input: ProfileInput) {
@@ -94,9 +107,11 @@ export default function App() {
       await api.saveRecipe(profile.id, pendingSave);
       markSaved(pendingSave.id, true);
       setSavedVersion((v) => v + 1);
+      setFlash({ text: `${profile.nickname} 님 프로필을 만들고 '${pendingSave.title}' 레시피를 저장했어요.`, on: 'recipe' });
       navigate({ name: 'recipe', id: pendingSave.id });
       setPendingSave(null);
     } else {
+      setFlash({ text: `${profile.nickname} 님, 반가워요! 이제 마음에 드는 레시피를 저장할 수 있어요.`, on: 'scan' });
       navigate({ name: 'scan' });
     }
   }
@@ -142,7 +157,10 @@ export default function App() {
         return <SavedListPage profile={active} />;
       case 'savedRecipe':
         return (
-          <SavedDetailPage key={`${active?.id}-${route.id}`} profile={active} recipeId={route.id} onDeleted={(id) => markSaved(id, false)} />
+          <SavedDetailPage key={`${active?.id}-${route.id}`} profile={active} recipeId={route.id} onDeleted={(id, title) => {
+            markSaved(id, false);
+            setFlash({ text: `'${title}' 레시피를 내 레시피에서 지웠어요.`, on: 'saved' });
+          }} />
         );
       case 'profile':
       case 'newProfile': {
@@ -163,6 +181,7 @@ export default function App() {
               editing
                 ? async () => {
                     await profiles.remove(editing.id);
+                    setFlash({ text: `${editing.nickname} 프로필과 저장한 레시피를 지웠어요.`, on: 'scan' });
                     navigate({ name: 'scan' });
                   }
                 : undefined
@@ -176,7 +195,17 @@ export default function App() {
   return (
     <>
       <TopBar route={route} profiles={profiles} />
-      <main className="page">{page()}</main>
+      <main className="page">
+        {flash && flash.on === route.name && (
+          <div className="flash" role="status">
+            <p>{flash.text}</p>
+            <button type="button" className="flash__close" aria-label="알림 닫기" onClick={() => setFlash(null)}>
+              ×
+            </button>
+          </div>
+        )}
+        {page()}
+      </main>
     </>
   );
 }

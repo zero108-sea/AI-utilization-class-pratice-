@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { findMatch, normalizeName } from '../shared/names.ts';
+import { allergenInText, allergenMatch, findMatch, normalizeName } from '../shared/names.ts';
 import {
   BASIC_SEASONINGS,
   CUISINES,
@@ -193,7 +193,12 @@ export function normalizeRecipes(parsed: unknown, rules: RecipeRules): Recipe[] 
     }
     if (ingredients.length === 0) continue;
 
-    if (rules.allergies.some((a) => findMatch(a, [title, ...ingredients.map((i) => i.name)]))) continue;
+    const tips = str(r.tips);
+    const texts = [title, ...steps, tips];
+    const hasAllergen = rules.allergies.some(
+      (a) => ingredients.some((i) => allergenMatch(a, i.name)) || texts.some((t) => allergenInText(a, t)),
+    );
+    if (hasAllergen) continue;
 
     const missing = ingredients.filter((i) => !i.have).length;
     if (options.maxMissing !== null && missing > options.maxMissing) continue;
@@ -209,7 +214,7 @@ export function normalizeRecipes(parsed: unknown, rules: RecipeRules): Recipe[] 
       servings: options.servings,
       ingredients,
       steps,
-      tips: str(r.tips),
+      tips,
     });
     if (out.length === RECIPES_PER_REQUEST) break;
   }

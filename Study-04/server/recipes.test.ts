@@ -149,6 +149,29 @@ describe('normalizeRecipes', () => {
     expect(result.map((r) => r.title)).toEqual(['두부 조림']);
   });
 
+  it('drops recipes whose ingredients contain a 1-char allergen (FR-3-10)', () => {
+    const crab = recipe({ title: '해물 볶음', ingredients: [{ name: '두부' }, { name: '꽃게' }] });
+    const oyster = recipe({ title: '두부 볶음', ingredients: [{ name: '두부' }, { name: '굴소스' }] });
+    const chicken = recipe({ title: '샐러드', ingredients: [{ name: '닭가슴살' }] });
+    const safe = recipe({ title: '두부 조림' });
+    const result = normalizeRecipes({ recipes: [crab, oyster, chicken, safe] }, rules({ allergies: ['게', '굴', '닭'] }));
+    expect(result.map((r) => r.title)).toEqual(['두부 조림']);
+  });
+
+  it('drops recipes whose allergen appears only in steps or tips', () => {
+    const inSteps = recipe({ title: '두부 볶음', steps: ['두부를 썬다.', '굴소스 1큰술을 넣고 볶는다.'] });
+    const inTips = recipe({ title: '두부 찜', tips: '건새우를 올리면 더 맛있다.' });
+    const safe = recipe({ title: '두부 조림', steps: ['두부를 부드럽게 졸인다.'] });
+    const result = normalizeRecipes({ recipes: [inSteps, inTips, safe] }, rules({ allergies: ['굴', '새우', '게'] }));
+    expect(result.map((r) => r.title)).toEqual(['두부 조림']);
+  });
+
+  it('keeps have strict: a 1-char pantry item does not own a longer ingredient', () => {
+    const r = recipe({ ingredients: [{ name: '꽃게' }, { name: '두부' }] });
+    const [result] = normalizeRecipes({ recipes: [r] }, rules({ pantry: ['게', '두부'] }));
+    expect(result.ingredients.map((i) => i.have)).toEqual([false, true]);
+  });
+
   it('drops excluded, duplicate and malformed recipes, and caps at 3', () => {
     const list = [
       recipe({ title: '김치찌개' }),

@@ -137,6 +137,20 @@ describe('step 1: scan', () => {
     await screen.findByRole('heading', { name: /찾은 재료/ });
     expect(recognize).toHaveBeenCalledOnce();
   });
+
+  it('explains the wait while recognizing, then moves focus to the found shelves', async () => {
+    let resolve!: (r: RecognizeResponse) => void;
+    const recognize = vi.fn(() => new Promise<RecognizeResponse>((r) => (resolve = r)));
+    const { user } = renderApp({ recognize });
+    await user.upload(await screen.findByLabelText(/냉장고 문을 열고/), photo());
+    await user.click(screen.getByRole('button', { name: '재료 인식하기' }));
+
+    expect(await screen.findByRole('status')).toHaveTextContent('사진 속 냉장고를 살펴보고 있어요.');
+    expect(screen.getByText(/보통 5초 안팎이에요/)).toBeInTheDocument();
+    await act(async () => resolve(RESULT));
+    await waitFor(() => expect(screen.getByRole('heading', { name: '찾은 재료 3개' })).toHaveFocus());
+    expect(screen.getByRole('status')).toHaveTextContent('');
+  });
 });
 
 describe('step 2: recipes', () => {
@@ -185,6 +199,22 @@ describe('step 2: recipes', () => {
     await user.click(await screen.findByRole('button', { name: '다른 레시피 추천받기' }));
     await screen.findByText('대파 달걀국');
     expect(generateRecipes.mock.calls[1][0].excludeTitles).toEqual(['두부 김치 볶음']);
+  });
+
+  it('shows staged progress while recipes are written, then focuses the results', async () => {
+    let resolve!: (r: { model: string; recipes: (typeof r1)[] }) => void;
+    const generateRecipes = vi.fn(() => new Promise<{ model: string; recipes: (typeof r1)[] }>((r) => (resolve = r)));
+    sessionStorage.setItem(KEYS.ingredients, JSON.stringify(RESULT.ingredients));
+    window.location.hash = '#/recipes';
+    const { user } = renderApp({ generateRecipes });
+
+    await user.click(await screen.findByRole('button', { name: '레시피 추천받기' }));
+    expect(screen.getByRole('button', { name: '레시피 만드는 중…' })).toBeDisabled();
+    expect(screen.getByRole('status')).toHaveTextContent('재료 조합을 살펴보고 있어요.');
+    expect(screen.getByText(/보통 15초쯤 걸려요/)).toBeInTheDocument();
+
+    await act(async () => resolve({ model: 'm', recipes: [r1, r2] }));
+    await waitFor(() => expect(screen.getByRole('heading', { name: '추천 레시피 2개' })).toHaveFocus());
   });
 
   it('shows NO_RECIPES guidance', async () => {
@@ -256,10 +286,27 @@ describe('step 3: profiles and saved recipes', () => {
 
     await waitFor(() => expect(api.saveRecipe).toHaveBeenCalledWith('p1', r));
     expect(await screen.findByRole('button', { name: '저장됨' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByText("지호 님 프로필을 만들고 '두부 김치 볶음' 레시피를 저장했어요.")).toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: '저장됨' }));
     expect(await screen.findByRole('button', { name: '저장' })).toBeInTheDocument();
     expect(api.deleteSaved).toHaveBeenCalledWith('p1', 'r1');
+    expect(screen.getByText('저장을 취소했어요.')).toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: '저장' }));
+    expect(await screen.findByText('내 레시피에 저장했어요.')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '내 레시피 보기' })).toHaveAttribute('href', '#/saved');
+  });
+
+  it('greets a newly created profile on the scan page, and the note can be dismissed', async () => {
+    const { user } = renderApp({}, { skipWelcome: false });
+    await user.type(await screen.findByLabelText('닉네임 (2~12자)'), '지호');
+    await user.click(screen.getByRole('button', { name: '프로필 만들기' }));
+
+    const flash = await screen.findByText(/지호 님, 반가워요!/);
+    expect(flash.closest('[role="status"]')).toHaveClass('flash');
+    await user.click(screen.getByRole('button', { name: '알림 닫기' }));
+    expect(screen.queryByText(/지호 님, 반가워요!/)).not.toBeInTheDocument();
   });
 
   it('lists saved recipes, edits memo and rating, and deletes after confirming', async () => {
@@ -294,7 +341,8 @@ describe('step 3: profiles and saved recipes', () => {
     await user.click(screen.getByRole('button', { name: '레시피 지우기' }));
     await screen.findByRole('heading', { name: '지호 님의 레시피' });
     expect(api.deleteSaved).toHaveBeenCalledWith('p1', 'r1');
-    await waitFor(() => expect(screen.queryByText('두부 김치 볶음')).not.toBeInTheDocument());
+    expect(screen.getByRole('status')).toHaveTextContent("'두부 김치 볶음' 레시피를 내 레시피에서 지웠어요.");
+    await waitFor(() => expect(screen.queryByRole('link', { name: /두부 김치 볶음/ })).not.toBeInTheDocument());
   });
 
   it('switches between profiles from the top bar', async () => {
@@ -316,6 +364,7 @@ describe('step 3: profiles and saved recipes', () => {
     await user.selectOptions(screen.getByLabelText('프로필 바꾸기'), b.id);
     expect(await screen.findByRole('heading', { name: '나나 님의 레시피' })).toBeInTheDocument();
     expect(await screen.findByText(/아직 저장한 레시피가 없어요/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: '레시피 추천받으러 가기' })).toHaveAttribute('href', '#/recipes');
   });
 
   it('edits and deletes the active profile', async () => {
@@ -341,6 +390,7 @@ describe('step 3: profiles and saved recipes', () => {
     await user.click(screen.getAllByRole('button', { name: '프로필 지우기' })[0]);
     await waitFor(() => expect(api.deleteProfile).toHaveBeenCalledWith('p1'));
     expect(await screen.findByRole('link', { name: '프로필 만들기' })).toBeInTheDocument();
+    expect(screen.getByText('지호 프로필과 저장한 레시피를 지웠어요.')).toBeInTheDocument();
   });
 
   it('drops a remembered profile the server no longer has and asks for a new one', async () => {

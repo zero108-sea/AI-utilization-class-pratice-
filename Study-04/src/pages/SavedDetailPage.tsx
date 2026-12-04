@@ -8,7 +8,7 @@ import { href, navigate } from '../lib/router.ts';
 interface Props {
   profile: Profile | null;
   recipeId: string;
-  onDeleted: (recipeId: string) => void;
+  onDeleted: (recipeId: string, title: string) => void;
 }
 
 export function SavedDetailPage({ profile, recipeId, onDeleted }: Props) {
@@ -62,7 +62,7 @@ export function SavedDetailPage({ profile, recipeId, onDeleted }: Props) {
     setError(null);
     try {
       await api.deleteSaved(profile!.id, recipeId);
-      onDeleted(recipeId);
+      onDeleted(recipeId, saved!.recipe.title);
       navigate({ name: 'saved' });
     } catch (err) {
       setError(errorMessage(err));

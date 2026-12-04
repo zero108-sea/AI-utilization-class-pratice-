@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Ingredient } from '../../shared/types.ts';
 import { IngredientShelves } from '../components/IngredientShelves.tsx';
+import { LoadingStatus, RECOGNIZE_STAGES } from '../components/LoadingStatus.tsx';
 import { PhotoPicker } from '../components/PhotoPicker.tsx';
 import { errorMessage } from '../lib/api.ts';
 import { useServices } from '../lib/context.tsx';
@@ -21,6 +22,15 @@ export function ScanPage({ ingredients, onIngredientsChange, allergies, onNext }
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>('idle');
   const [error, setError] = useState<string | null>(null);
+  const resultTitle = useRef<HTMLHeadingElement>(null);
+  // Set after a successful recognition so focus (and the viewport) jumps to the shelves.
+  const [focusResult, setFocusResult] = useState(false);
+
+  useEffect(() => {
+    if (!focusResult) return;
+    resultTitle.current?.focus();
+    setFocusResult(false);
+  }, [focusResult]);
 
   useEffect(() => {
     if (!file) return;
@@ -42,6 +52,7 @@ export function ScanPage({ ingredients, onIngredientsChange, allergies, onNext }
     try {
       const result = await api.recognize(await resize(file));
       onIngredientsChange(result.ingredients);
+      setFocusResult(true);
     } catch (err) {
       setError(errorMessage(err, '사진을 처리하지 못했어요. 다른 사진으로 해 보세요.'));
     } finally {
@@ -65,13 +76,9 @@ export function ScanPage({ ingredients, onIngredientsChange, allergies, onNext }
           <button type="button" className="btn btn--primary" onClick={runRecognize} disabled={phase === 'loading'}>
             {phase === 'loading' ? '재료 찾는 중…' : '재료 인식하기'}
           </button>
-          {phase === 'loading' && (
-            <p className="hint" role="status">
-              보통 10~40초 걸려요.
-            </p>
-          )}
         </div>
       )}
+      <LoadingStatus active={phase === 'loading'} stages={RECOGNIZE_STAGES} expect="보통 5초 안팎이에요" />
 
       {error && (
         <div className="notice notice--error" role="alert">
@@ -95,8 +102,10 @@ export function ScanPage({ ingredients, onIngredientsChange, allergies, onNext }
       {ingredients !== null && (
         <section className="result" aria-labelledby="result-title">
           <div className="result__head">
-            <h2 id="result-title">찾은 재료 {ingredients.length}개</h2>
-            {unsure > 0 && <p className="hint">흐린 라벨 {unsure}개는 확인이 필요해요. 눌러서 이름을 고칠 수 있어요.</p>}
+            <h2 id="result-title" ref={resultTitle} tabIndex={-1}>
+              찾은 재료 {ingredients.length}개
+            </h2>
+            {unsure > 0 && <p className="hint">줄무늬 라벨 {unsure}개는 AI가 헷갈린 재료예요. 눌러서 이름을 고치거나 ×로 빼 주세요.</p>}
           </div>
 
           {ingredients.length === 0 && (

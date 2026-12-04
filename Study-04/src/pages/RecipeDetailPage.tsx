@@ -7,12 +7,15 @@ import { href } from '../lib/router.ts';
 interface Props {
   recipe: Recipe | undefined;
   saved: boolean;
-  onToggleSave: (recipe: Recipe) => Promise<void>;
+  /** Resolves true when the toggle happened here (false when it sent the user off to make a profile). */
+  onToggleSave: (recipe: Recipe) => Promise<boolean>;
 }
 
 export function RecipeDetailPage({ recipe, saved, onToggleSave }: Props) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  /** What the last save/unsave did, so the change is confirmed in words, not just the button label. */
+  const [status, setStatus] = useState<'saved' | 'unsaved' | null>(null);
 
   if (!recipe) {
     return (
@@ -29,8 +32,11 @@ export function RecipeDetailPage({ recipe, saved, onToggleSave }: Props) {
   async function toggle() {
     setBusy(true);
     setError(null);
+    setStatus(null);
+    const wasSaved = saved;
     try {
-      await onToggleSave(recipe!);
+      const done = await onToggleSave(recipe!);
+      if (done) setStatus(wasSaved ? 'unsaved' : 'saved');
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -50,7 +56,17 @@ export function RecipeDetailPage({ recipe, saved, onToggleSave }: Props) {
             <button type="button" className={`btn ${saved ? 'btn--quiet' : 'btn--primary'}`} aria-pressed={saved} disabled={busy} onClick={toggle}>
               {saved ? '저장됨' : '저장'}
             </button>
-            {saved && <span className="hint">다시 누르면 저장을 취소해요.</span>}
+            <p className="hint" role="status">
+              {status === 'saved' && saved ? (
+                <>
+                  내 레시피에 저장했어요. <a href={href({ name: 'saved' })}>내 레시피 보기</a>
+                </>
+              ) : status === 'unsaved' && !saved ? (
+                '저장을 취소했어요.'
+              ) : saved ? (
+                '내 레시피에 있어요. 다시 누르면 저장을 취소해요.'
+              ) : null}
+            </p>
             {error && (
               <p className="notice notice--error" role="alert">
                 {error}
