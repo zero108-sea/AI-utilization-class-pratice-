@@ -1,0 +1,10 @@
+# Built pages embed the API key
+index.html
+index_pdf.html
+node_modules/
+.env
+.env.*
+!.env.example
+
+# Generated test PDFs (node tests/pdf/make-fixtures.mjs)
+tests/pdf/fixtures/
